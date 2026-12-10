@@ -1,0 +1,28 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-resumeiq}
+      MYSQL_USER: ${MYSQL_USER:-resumeiq}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-resumeiq_dev}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_dev}
+    ports: ["3306:3306"]
+    volumes: ["mysql-data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  api:
+    build: ./backend
+    environment:
+      DB_HOST: mysql
+      DB_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-resumeiq}
+      MYSQL_USER: ${MYSQL_USER:-resumeiq}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-resumeiq_dev}
+    ports: ["8080:8080"]
+    depends_on:
+      mysql: { condition: service_healthy }
+volumes:
+  mysql-data:
