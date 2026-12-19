@@ -32,7 +32,7 @@ These are illustrative inputs to the [weighted calculation](backend/src/main/jav
 <details>
 <summary><strong>What does the matcher actually see?</strong></summary>
 
-[TextAnalyzer](backend/src/main/java/com/resumeiq/nlp/TextAnalyzer.java) uses a dictionary to find skill names. A separate step normalises terms like `js` to `javascript` before calculating cosine similarity over unique tokens. Repeating a term cannot increase its frequency in that set.
+[TextAnalyzer](backend/src/main/java/com/resumeiq/nlp/TextAnalyzer.java) uses a dictionary to find skill names. A separate step normalises terms like `js` to `javascript` before calculating cosine similarity over term-frequency vectors. Repetition can affect similarity, so keyword stuffing is still a limitation; skills are matched using token boundaries.
 
 The project component awards 80 points when the text contains “project”. A heading alone can trigger it. Read the underlying document and check the evidence behind the score.
 
@@ -40,14 +40,14 @@ The project component awards 80 points when the text contains “project”. A h
 
 ## Guest access
 
-[The current access rules](backend/src/main/java/com/resumeiq/config/SecurityConfig.java) allow two requests. Use them locally with synthetic data.
+[The current access rules](backend/src/main/java/com/resumeiq/config/SecurityConfig.java) allow these two guest analysis requests without authentication. Use them locally with synthetic data.
 
 | Request | Purpose |
 | --- | --- |
 | `GET /api/jobs` | List active roles from [the seeded schema](backend/src/main/resources/db/migration/V1__initial_schema.sql) |
 | `POST /api/guest-analysis` | Submit multipart fields `file` and `jobId`. The guest method calculates a result without saving a résumé record. |
 
-The [controller](backend/src/main/java/com/resumeiq/controller/ApiController.java) also defines login, registration, job management, saved résumés, history and dashboard routes. The active policy blocks these and the Swagger UI. Dashboard fallback values are sample data. Keep the prototype local and avoid personal documents until authenticated sessions, ownership checks and tests are in place.
+The [controller](backend/src/main/java/com/resumeiq/controller/ApiController.java) also supports candidate registration and sign-in, private résumé upload and history, and recruiter-only job management and aggregate dashboard access. Keep the prototype local and use fictional documents until the complete authentication and storage workflow has been integration tested.
 
 ## Run locally
 
