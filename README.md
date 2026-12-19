@@ -89,3 +89,18 @@ mvn spring-boot:run
 PDFBox reads PDFs, Apache POI reads DOCX files and Flyway manages the MySQL schema. The matching logic runs locally without a paid model API.
 
 </details>
+
+## Candidate accounts and private history
+
+Guest analysis remains available without registration. Candidates can register,
+sign in, upload a resume, and review saved analysis reports from **Saved analyses**.
+The API issues an opaque bearer token with a one-hour expiry; the frontend retains
+it only in memory. Signing out revokes the token, and reloading requires sign-in.
+Resume upload and history are bound to the authenticated candidate; a caller
+cannot supply another user's ID. Both guest and saved reports use the same scorer.
+
+Public registration always creates a candidate. Recruiter authorization is for
+trusted accounts provisioned by the database administrator; only recruiters can
+manage jobs or access the existing aggregate dashboard. Use HTTPS outside local
+development. The token store is in-process and intentionally suitable for a
+single-instance demonstration, not distributed or production authentication.
