@@ -1,43 +1,91 @@
-# ResumeIQ — AI-Powered Resume Screening and Job Matching
+<p align="center">
+  <a href="#score-lab"><img width="100%" src=".github/readme/cover.svg" alt="ResumeIQ · Calculate a score"></a>
+</p>
 
-ResumeIQ is a Java 21 / Spring Boot / MySQL application with a React TypeScript interface for explainable resume-to-job matching. Scores are estimates to support human review, never an automated hiring decision.
+<p align="center">
+  <a href="#score-lab">Score lab</a> &nbsp; · &nbsp; <a href="#guest-access">Guest access</a> &nbsp; · &nbsp; <a href="#run-locally">Run locally</a> &nbsp; · &nbsp; <a href="backend/src/main/java/com/resumeiq/service/ResumeService.java">Scoring code</a>
+</p>
 
-## What is implemented
+**ResumeIQ** compares the text in a PDF or DOCX with a job description. The Spring Boot service returns matched skills, missing terms and a component breakdown to a React interface. Use fictional documents to explore the scoring rules. A score cannot establish a person’s suitability for a job.
 
-- PDF and DOCX text extraction (PDFBox and Apache POI), file validation, skill extraction, synonym normalization, token preprocessing and cosine-based description similarity.
-- Explainable score: skills 40%, description similarity 25%, experience 15%, education 10%, projects 10%.
-- REST endpoints for registration, jobs, resume upload, analysis history and live dashboard values.
-- Flyway-managed MySQL schema with sample roles, Docker Compose, API docs at `/swagger-ui/index.html`, and a responsive premium React UI.
+## Score lab
 
-## Run locally (Windows / IntelliJ / VS Code)
+A synthetic test document has the following component scores. Which change has a larger effect, raising skill coverage by 10 points or raising text similarity by 10 points?
 
-1. Install JDK 21, Maven 3.9+ and Node 20+; copy `.env.example` to `.env` and choose secure passwords.
-2. Start MySQL: `docker compose up -d mysql`
-3. Backend: `cd backend; mvn spring-boot:run`
-4. Frontend: `cd frontend; npm install; npm run dev`
-5. Visit `http://localhost:5173`. API is on `http://localhost:8080`; OpenAPI UI is on `http://localhost:8080/swagger-ui/index.html`.
+| Component | Weight | Example score |
+| --- | ---: | ---: |
+| Skill coverage | 40% | 75 |
+| Description similarity | 25% | 60 |
+| Experience | 15% | 100 |
+| Education | 10% | 100 |
+| Projects | 10% | 80 |
 
-Or start the API and database together with `docker compose up --build`.
+<details>
+<summary><strong>Reveal the total and compare both changes</strong></summary>
 
-## API overview
+**78.0 out of 100** comes from adding 30 + 15 + 15 + 10 + 8. Ten more points of skill coverage would make the total **82.0**. Ten more points of description similarity would make it **80.5**, with everything else fixed.
 
-`POST /api/auth/register`, `POST /api/auth/login`, `GET|POST /api/jobs`, `POST /api/resumes` (multipart: `userId`, `file`), `POST /api/analysis`, `GET /api/dashboard`.
+These are illustrative inputs to the [weighted calculation](backend/src/main/java/com/resumeiq/service/ResumeService.java). The result is a text-matching heuristic, not a probability.
 
-## Architecture and data methodology
+</details>
 
-```mermaid
-flowchart LR
-  UI[React TypeScript] --> API[Spring REST API]
-  API --> Parse[PDFBox / POI parser]
-  Parse --> NLP[Skill dictionary + normalizer + cosine similarity]
-  NLP --> Score[Explainable scoring service]
-  Score --> DB[(MySQL / Flyway)]
+<details>
+<summary><strong>What does the matcher actually see?</strong></summary>
+
+[TextAnalyzer](backend/src/main/java/com/resumeiq/nlp/TextAnalyzer.java) uses a dictionary to find skill names. A separate step normalises terms like `js` to `javascript` before calculating cosine similarity over unique tokens. Repeating a term cannot increase its frequency in that set.
+
+The project component awards 80 points when the text contains “project”. A heading alone can trigger it. Read the underlying document and check the evidence behind the score.
+
+</details>
+
+## Guest access
+
+[The current access rules](backend/src/main/java/com/resumeiq/config/SecurityConfig.java) allow two requests. Use them locally with synthetic data.
+
+| Request | Purpose |
+| --- | --- |
+| `GET /api/jobs` | List active roles from [the seeded schema](backend/src/main/resources/db/migration/V1__initial_schema.sql) |
+| `POST /api/guest-analysis` | Submit multipart fields `file` and `jobId`. The guest method calculates a result without saving a résumé record. |
+
+The [controller](backend/src/main/java/com/resumeiq/controller/ApiController.java) also defines login, registration, job management, saved résumés, history and dashboard routes. The active policy blocks these and the Swagger UI. Dashboard fallback values are sample data. Keep the prototype local and avoid personal documents until authenticated sessions, ownership checks and tests are in place.
+
+## Run locally
+
+Use Docker Compose and a current Node.js LTS release. Copy [.env.example](.env.example) to `.env` in a fresh clone and set local database credentials before starting Compose.
+
+```sh
+git clone https://github.com/Kalyan-23/ResumeIQ.git
+cd ResumeIQ
 ```
 
-The skill matcher uses only job-relevant technical content. It never uses a candidate’s name or protected characteristics. The cosine component compares normalized token sets; current implementation is intentionally deterministic and local, so it makes no paid API calls.
+After configuring `.env`, start MySQL and the Java 21 API from the root.
 
-## Honest limitations / next steps
+```sh
+docker compose up --build
+```
 
-**The API is currently locked down while authentication is unfinished.** Only public job listing is allowed; login, registration, uploads, analysis, and dashboard API calls will be denied. Do not deploy this application or upload personal information until authenticated sessions, ownership checks, CSRF handling, and tests are implemented. The dashboard currently displays sample fallback values when its API fails; they are not live statistics.
+In a second terminal at the repository root, start the frontend.
 
-The supplied local host has Java 8 and no Maven, so the backend could not be compiled in this environment; the project targets Java 21 as specified. Before production, add authenticated JWT/session guards around every resume route, durable object storage, report-PDF generation, richer TF-IDF corpus statistics, and comprehensive JUnit/Testcontainers/Playwright coverage.
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open `http://localhost:5173`. Confirm `http://localhost:8080/api/jobs` returns roles. Choose a role and a small, text-based test PDF or DOCX under 5 MB. Image-only scans may contain no extractable text.
+
+<details>
+<summary><strong>Run the backend with Maven or an IDE instead</strong></summary>
+
+Install JDK 21 and Maven 3.9+. Run `docker compose up -d mysql` from the root. Supply the matching database settings as process environment variables in your IDE or shell, then start the backend.
+
+```sh
+cd backend
+mvn spring-boot:run
+```
+
+[Application settings](backend/src/main/resources/application.yml) · [Docker Compose](docker-compose.yml) · [React client](frontend/src/App.tsx)
+
+PDFBox reads PDFs, Apache POI reads DOCX files and Flyway manages the MySQL schema. The matching logic runs locally without a paid model API.
+
+</details>
